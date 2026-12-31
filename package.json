@@ -2,7 +2,7 @@
   "name": "immersive-collab",
   "version": "0.1.0",
   "private": true,
-  "description": "Multi-user 3D space in the browser: a shared hall, avatars and rooms. Works on computers, phones, Meta Quest and Cardboard.",
+  "description": "Multi-user 3D space in the browser: a shared room, avatars and room links. Works on computers, phones, Meta Quest and Cardboard.",
   "license": "MIT",
   "main": "server.js",
   "scripts": {
