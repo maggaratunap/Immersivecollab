@@ -1,6 +1,6 @@
 # Immersive Collab
 
-A shared 3D space in the browser. People open a link, pick a name and an avatar, and walk around the same hall together. This is the bare starting point: avatars, the level, and multi-user rooms.
+A shared 3D space in the browser. People open a link, pick a name and an avatar, and walk around the same room together. This is the bare starting point: avatars, the level, and multi-user rooms.
 
 The name is a placeholder. See **Changing the name** below.
 
@@ -8,7 +8,8 @@ The name is a placeholder. See **Changing the name** below.
 
 - **Rooms**: the start screen lists rooms and how many people are in each. Anyone can create a room, listed or unlisted, and share its link (`https://your-site/?room=team-meeting`). The person who created a room can delete it. Up to 16 people per room.
 - **Avatars**: rigged figures that stand, walk, run, jump and fly to match how each person moves, and look where they look. Shirt, skin tone, hair, headwear, eyewear, beard, trousers and hi-vis vest can be changed at any time.
-- **Level**: a 48 x 48 m hall with 15 empty booths and an open middle.
+- **Level**: a glass-walled team room (6.2 x 5.6 m) with a high table, stools and a display, beside a small lobby and hallway, with a plaza outside the windows. Walls and large furniture are solid when you walk; the door stands open. Fly mode goes through them, so you can look at the room from above.
+- **Graphics**: *Detailed* has shadows and reflections in the polished floor. *Fast* turns them off. Headsets start in Fast. Change it by tapping the room name.
 
 | Device | Controls |
 |---|---|
@@ -56,7 +57,7 @@ app.config.json      The app's name and tagline
 server.js            Web page, list of rooms, and relaying who is where
 public/index.html    Scene and interface
 public/app.js        Lobby, rooms, people, moving around, panels
-public/level.js      The hall. Replace this file to change the place
+public/level.js      The team room and its surroundings. Replace this file to change the place
 public/avatar.js     The avatar figure (3D build and 2D portrait)
 public/components.js Movement on every device, and smoothing of other people's avatars
 public/visuals.js    Lighting, reflections, shadows and generated textures

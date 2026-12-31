@@ -36,15 +36,15 @@
   <!-- light-blue sky; level.js turns it into a soft gradient toward the horizon -->
   <a-sky id="sky" color="#aad8f7" material="fog: false; shader: flat"></a-sky>
 
-  <!-- The level: a 48 x 48 m hall, built in level.js. The ground extends past its walls. -->
-  <a-plane id="floor" class="clickable floor" rotation="-90 0 0" width="160" height="160" material="color: #cfd3d6; roughness: 1"></a-plane>
+  <!-- The level is built in level.js. This invisible plane is the ground you stand on and point at. -->
+  <a-plane id="floor" class="clickable floor" rotation="-90 0 0" width="60" height="60" material="visible: false"></a-plane>
   <a-entity id="venue"></a-entity>
 
   <!-- Everyone else -->
   <a-entity id="avatars"></a-entity>
 
   <!-- You -->
-  <a-entity id="rig" position="0 0 12.5" rig-move="bounds: 58">
+  <a-entity id="rig" position="0 0 0" rig-move="bounds: 28; ceiling: 14">
     <a-entity id="cam" camera="near: 0.05" position="0 1.6 0"
       look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: true"
       wasd-controls="enabled: false">
@@ -62,7 +62,7 @@
   </a-entity>
 </a-scene>
 
-<!-- Lobby: frosted panel over the live hall -->
+<!-- Start screen: frosted panel over the live level -->
 <div id="lobby" class="overlay lobby">
   <div class="glass lobby-card">
     <header class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>{{APP_NAME}}</h1></header>

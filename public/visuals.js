@@ -1,12 +1,9 @@
-/* Visuals: lighting, reflections, shadows and procedural materials for the hall.
-   Everything is generated in the browser (no image downloads) and tuned to stay
-   smooth on phones and standalone headsets:
-   - image-based lighting from a small generated studio environment (reflections on
-     floors and pedestals)
-   - one soft "sun" shadow that is only re-rendered when something moves
-   - canvas textures for shop concrete, concrete block, translucent wall panels, roof deck,
-     ducts, oak and fake ambient occlusion
-   "Fast" graphics turns shadows off for older phones. */
+/* Visuals: lighting, reflections, shadows and the generated textures for the level.
+   Everything is made in the browser (no image downloads) and tuned to stay smooth on phones
+   and standalone headsets:
+   - image-based lighting from a small generated environment (reflections on polished surfaces)
+   - one sun shadow that is only re-rendered when something changes
+   "Fast" graphics turns shadows and reflections off for older phones and headsets. */
 (function () {
   'use strict';
   const THREE = AFRAME.THREE;
@@ -59,224 +56,106 @@
   // ---------- procedural textures (cached) ----------
   const cache = {};
   const T = {
-    // pale oak planks for booth floors (planks run along the texture's v axis)
-    oak() {
-      if (cache.oak) return cache.oak;
-      const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = rng(37);
-      const planks = 14, pw = S / planks;
-      const wrapRect = (x, y, w, h) => { for (const off of [-S, 0, S]) g.fillRect(x, y + off, w, h); };
-      for (let p = 0; p < planks; p++) {
-        let y = -r() * S * 0.6;
-        let remaining = S;
-        while (remaining > 0.5) {
-          let len = Math.min(remaining, S * (0.45 + r() * 0.5));
-          if (remaining - len < S * 0.2) len = remaining;
-          const tone = 196 + r() * 26;
-          g.fillStyle = `rgb(${tone + 22},${tone + 4},${tone - 26})`;
-          wrapRect(p * pw, y, pw, len);
-          for (let k = 0; k < 18; k++) { // grain
-            g.strokeStyle = `rgba(120,85,45,${0.05 + r() * 0.09})`; g.lineWidth = 0.6 + r() * 1.2;
-            const gx = p * pw + 2 + r() * (pw - 4);
-            for (const off of [-S, 0, S]) {
-              g.beginPath(); g.moveTo(gx, y + off);
-              for (let t = 0; t <= 1.0001; t += 0.1) g.lineTo(gx + Math.sin(t * 6 + k) * 2.2, y + off + t * len);
-              g.stroke();
-            }
-          }
-          g.fillStyle = 'rgba(90,64,38,0.45)'; wrapRect(p * pw, y + len - 1, pw, 2);
-          y += len; remaining -= len;
+    // Carpet planks: charcoal with fine uneven streaks along the texture's u axis (2 m per tile)
+    carpet() {
+      if (cache.carpet) return cache.carpet;
+      const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = rng(11);
+      g.fillStyle = '#4b4846'; g.fillRect(0, 0, S, S);
+      const rows = 8, h = S / rows; // planks 25 cm x 1 m, each row shifted
+      for (let k = 0; k < rows; k++) for (let n = -1; n < 2; n++) {
+        const x = n * S / 2 + (k % 2) * S / 4, tone = r() * 0.12;
+        g.fillStyle = r() > 0.5 ? `rgba(20,18,18,${tone})` : `rgba(150,144,138,${tone})`;
+        g.fillRect(x, k * h, S / 2, h);
+      }
+      for (let k = 0; k < 5200; k++) {
+        const y = r() * S, x = r() * S, len = 20 + r() * r() * 420, v = r();
+        g.fillStyle = v > 0.52 ? `rgba(168,160,152,${0.05 + r() * 0.17})` : `rgba(14,13,14,${0.08 + r() * 0.24})`;
+        for (const dx of [0, -S]) g.fillRect(x + dx, y, len, 1 + r() * 1.6);
+      }
+      grain(g, S, S, 22, r);
+      return (cache.carpet = c);
+    },
+    // Polished terrazzo: small stone chips in a warm grey or a near-black binder (1.5 m per tile)
+    terrazzo(dark) {
+      const key = dark ? 'terrazzoDark' : 'terrazzo';
+      if (cache[key]) return cache[key];
+      const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = rng(dark ? 71 : 29);
+      g.fillStyle = dark ? '#1d1d20' : '#5f594f'; g.fillRect(0, 0, S, S);
+      for (let k = 0; k < 40; k++) blob(g, S, r() * S, r() * S, 60 + r() * 160, dark ? '40,40,46' : r() > 0.5 ? '122,112,98' : '70,64,56', 0.1);
+      const chips = dark ? ['#3a3a40', '#55555b', '#8d8b88', '#2a2a30', '#c9c5bd'] : ['#8d8373', '#776d5e', '#4a443c', '#37322c', '#b5aa98', '#d8d1c2'];
+      for (let k = 0; k < (dark ? 5200 : 9000); k++) {
+        const pick = r(); // the lightest chips are the rarest
+        const col = chips[Math.min(chips.length - 1, Math.floor(Math.pow(pick, 1.5) * chips.length))];
+        const x = r() * S, y = r() * S, q = 1 + r() * r() * 5.5, a = r() * 6.28;
+        g.fillStyle = col; g.globalAlpha = 0.45 + r() * 0.5;
+        g.beginPath();
+        for (let n = 0; n < 5; n++) { const an = a + n * 1.257, d = q * (0.6 + r() * 0.6); g[n ? 'lineTo' : 'moveTo'](x + Math.cos(an) * d, y + Math.sin(an) * d); }
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      return (cache[key] = c);
+    },
+    // Ceiling panels with thin shadow lines between them (one 1.5 m x 0.75 m panel per tile)
+    ceiling() {
+      if (cache.ceiling) return cache.ceiling;
+      const c = canvas(512, 256), g = c.getContext('2d'), r = rng(5);
+      g.fillStyle = '#e9e7e1'; g.fillRect(0, 0, 512, 256);
+      grain(g, 512, 256, 9, r);
+      g.fillStyle = '#8d8b86'; g.fillRect(0, 0, 512, 3); g.fillRect(0, 0, 3, 256);
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(0, 3, 512, 2); g.fillRect(3, 0, 2, 256);
+      return (cache.ceiling = c);
+    },
+    // Outdoor concrete paving, one 1.8 m slab per tile
+    paving() {
+      if (cache.paving) return cache.paving;
+      const S = 512, c = canvas(S, S), g = c.getContext('2d'), r = rng(83);
+      g.fillStyle = '#d3c6b4'; g.fillRect(0, 0, S, S);
+      for (let k = 0; k < 60; k++) blob(g, S, r() * S, r() * S, 30 + r() * 110, r() > 0.5 ? '236,226,210' : '176,162,142', 0.12);
+      grain(g, S, S, 16, r);
+      g.fillStyle = '#97897a'; g.fillRect(0, 0, S, 4); g.fillRect(0, 0, 4, S);
+      return (cache.paving = c);
+    },
+    grass() {
+      if (cache.grass) return cache.grass;
+      const S = 512, c = canvas(S, S), g = c.getContext('2d'), r = rng(41);
+      g.fillStyle = '#85a04a'; g.fillRect(0, 0, S, S);
+      for (let k = 0; k < 90; k++) blob(g, S, r() * S, r() * S, 20 + r() * 80, r() > 0.5 ? '160,178,92' : '96,120,52', 0.16);
+      grain(g, S, S, 34, r);
+      return (cache.grass = c);
+    },
+    // A plain office facade: two strips of windows (12 m x 8 m per tile)
+    facade() {
+      if (cache.facade) return cache.facade;
+      const c = canvas(768, 512), g = c.getContext('2d'), r = rng(19);
+      g.fillStyle = '#a3a6ab'; g.fillRect(0, 0, 768, 512);
+      grain(g, 768, 512, 8, r);
+      for (const y of [70, 326]) {
+        g.fillStyle = '#7d8187'; g.fillRect(0, y - 8, 768, 122);
+        for (let k = 0; k < 8; k++) {
+          const gr = g.createLinearGradient(0, y, 0, y + 106);
+          gr.addColorStop(0, '#8fb0cf'); gr.addColorStop(1, r() > 0.5 ? '#4d6075' : '#3e4c5c');
+          g.fillStyle = gr; g.fillRect(k * 96 + 5, y, 86, 106);
         }
-        g.fillStyle = 'rgba(90,64,38,0.5)'; g.fillRect(p * pw, 0, 1.5, S);
       }
-      grain(g, S, S, 8, r);
-      return (cache.oak = c);
+      return (cache.facade = c);
     },
-    // booth back wall: soft falloff with three pools of light from the track lights
-    boothWall() {
-      if (cache.boothWall) return cache.boothWall;
-      const W = 512, H = 320, c = canvas(W, H), g = c.getContext('2d');
-      const v = g.createLinearGradient(0, 0, 0, H);
-      v.addColorStop(0, '#f6f6f4'); v.addColorStop(1, '#dfe0de');
-      g.fillStyle = v; g.fillRect(0, 0, W, H);
-      return (cache.boothWall = c);
-    },
-    boothGlow() {
-      if (cache.boothGlow) return cache.boothGlow;
-      const W = 512, H = 320, c = canvas(W, H), g = c.getContext('2d');
-      g.fillStyle = '#5a5a58'; g.fillRect(0, 0, W, H);
-      for (const fx of [1 / 6, 1 / 2, 5 / 6]) {
-        g.save(); g.translate(W * fx, 0); g.scale(1, 1.9);
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.2);
-        gr.addColorStop(0, 'rgba(255,248,236,0.95)'); gr.addColorStop(0.55, 'rgba(255,248,236,0.35)'); gr.addColorStop(1, 'rgba(255,248,236,0)');
-        g.fillStyle = gr; g.fillRect(-W * 0.2, 0, W * 0.4, H);
-        g.restore();
-      }
-      return (cache.boothGlow = c);
-    },
-    // fake ambient occlusion: dark at v=0 fading out
+    // soft shading along the foot of a wall
     aoStrip() {
       if (cache.aoStrip) return cache.aoStrip;
-      const c = canvas(4, 128), g = c.getContext('2d');
+      const c = canvas(8, 128), g = c.getContext('2d');
       const gr = g.createLinearGradient(0, 0, 0, 128);
-      gr.addColorStop(0, 'rgba(20,24,30,0.42)'); gr.addColorStop(0.35, 'rgba(20,24,30,0.16)'); gr.addColorStop(1, 'rgba(20,24,30,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+      gr.addColorStop(0, 'rgba(12,13,17,0.5)'); gr.addColorStop(0.35, 'rgba(12,13,17,0.18)'); gr.addColorStop(1, 'rgba(12,13,17,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 8, 128);
       return (cache.aoStrip = c);
     },
-    // soft round contact shadow
+    // round soft shadow under furniture
     contact() {
       if (cache.contact) return cache.contact;
-      const S = 256, c = canvas(S, S), g = c.getContext('2d');
-      const gr = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S / 2);
-      gr.addColorStop(0, 'rgba(20,24,30,0.45)'); gr.addColorStop(1, 'rgba(20,24,30,0)');
+      const S = 128, c = canvas(S, S), g = c.getContext('2d');
+      const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      gr.addColorStop(0, 'rgba(8,8,11,0.6)'); gr.addColorStop(0.5, 'rgba(8,8,11,0.3)'); gr.addColorStop(1, 'rgba(8,8,11,0)');
       g.fillStyle = gr; g.fillRect(0, 0, S, S);
       return (cache.contact = c);
-    },
-    // ---- the hall ----
-    // sealed shop concrete, warm and mottled, one 6 m x 6 m pour per tile with saw-cut joints
-    shopConcrete() {
-      if (cache.shopConcrete) return cache.shopConcrete;
-      const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = rng(53);
-      g.fillStyle = '#c2b8a7'; g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 340; i++) {
-        const k = r();
-        blob(g, S, r() * S, r() * S, 30 + r() * 230, k > 0.55 ? '232,226,214' : k > 0.2 ? '158,146,126' : '128,116,98', 0.025 + r() * 0.05);
-      }
-      for (let i = 0; i < 160; i++) { // faint trowel marks
-        g.strokeStyle = `rgba(255,250,240,${0.025 + r() * 0.05})`; g.lineWidth = 1 + r() * 2;
-        const x = 60 + r() * (S - 120), y = 60 + r() * (S - 120), rad = 25 + r() * 60, a = r() * 6.28;
-        g.beginPath(); g.arc(x, y, rad, a, a + 0.5 + r() * 0.9); g.stroke();
-      }
-      for (let i = 0; i < 8000; i++) {
-        g.fillStyle = r() > 0.5 ? `rgba(92,84,72,${0.12 + r() * 0.25})` : `rgba(255,252,244,${0.12 + r() * 0.25})`;
-        g.fillRect(r() * S, r() * S, 1, 1);
-      }
-      grain(g, S, S, 7, r);
-      g.fillStyle = 'rgba(78,70,58,0.6)'; g.fillRect(0, 0, S, 2); g.fillRect(0, 0, 2, S);
-      g.fillStyle = 'rgba(255,250,240,0.25)'; g.fillRect(0, 2, S, 1); g.fillRect(2, 0, 1, S);
-      return (cache.shopConcrete = c);
-    },
-    // light grey ground-face concrete block, running bond: 3.2 m x 3.2 m per tile (8 x 16 blocks)
-    cmu() {
-      if (cache.cmu) return cache.cmu;
-      const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = rng(61);
-      g.fillStyle = '#b9b8b2'; g.fillRect(0, 0, S, S);
-      const bw = 128, bh = 64, m = 4;
-      for (let row = 0; row < 16; row++) {
-        const off = row % 2 ? bw / 2 : 0;
-        const tones = Array.from({ length: 8 }, () => 210 + r() * 16);
-        for (let k = -1; k < 8; k++) {
-          const t = tones[(k + 8) % 8];
-          g.fillStyle = `rgb(${t | 0},${t | 0},${(t - 5) | 0})`;
-          g.fillRect(k * bw + off + m / 2, row * bh + m / 2, bw - m, bh - m);
-          g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(k * bw + off + m / 2, row * bh + m / 2, bw - m, 1.5);
-        }
-      }
-      for (let i = 0; i < 30000; i++) {
-        g.fillStyle = r() > 0.5 ? `rgba(118,116,108,${0.12 + r() * 0.22})` : `rgba(255,255,250,${0.15 + r() * 0.2})`;
-        g.fillRect(r() * S, r() * S, r() > 0.85 ? 2 : 1, 1);
-      }
-      grain(g, S, S, 6, r);
-      return (cache.cmu = c);
-    },
-    // translucent insulated wall panels (daylight glows through): 2.4 m x 2.4 m per tile
-    polycarb() {
-      if (cache.polycarb) return cache.polycarb;
-      const S = 512, c = canvas(S, S), g = c.getContext('2d'), r = rng(67);
-      g.fillStyle = '#e6ecef'; g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 40; i++) blob(g, S, r() * S, r() * S, 60 + r() * 160, '255,255,255', 0.1);
-      for (let x = 0; x < S; x += 6) { g.fillStyle = 'rgba(160,176,188,0.16)'; g.fillRect(x, 0, 1, S); }
-      g.fillStyle = 'rgba(150,160,168,0.85)'; g.fillRect(0, 0, 5, S); g.fillRect(S / 2, 0, 5, S);
-      g.fillStyle = 'rgba(128,136,142,0.5)'; g.fillRect(0, S - 8, S, 8);
-      return (cache.polycarb = c);
-    },
-    // corrugated metal roof deck seen from below: one 0.3 m flute per tile
-    deck() {
-      if (cache.deck) return cache.deck;
-      const c = canvas(64, 8), g = c.getContext('2d');
-      const gr = g.createLinearGradient(0, 0, 64, 0);
-      gr.addColorStop(0, '#f0f1f1'); gr.addColorStop(0.3, '#f6f7f7'); gr.addColorStop(0.45, '#c9cdd1');
-      gr.addColorStop(0.55, '#c9cdd1'); gr.addColorStop(0.7, '#e7e9ea'); gr.addColorStop(1, '#f0f1f1');
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 8);
-      return (cache.deck = c);
-    },
-    // light blue spiral duct: one turn of the seam per 1.2 m
-    duct() {
-      if (cache.duct) return cache.duct;
-      const S = 128, c = canvas(S, S), g = c.getContext('2d');
-      g.fillStyle = '#b7d2e3'; g.fillRect(0, 0, S, S);
-      g.strokeStyle = 'rgba(70,100,125,0.55)'; g.lineWidth = 3;
-      for (const o of [-S, 0, S]) { g.beginPath(); g.moveTo(o, 0); g.lineTo(o + S, S); g.stroke(); }
-      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.5;
-      for (const o of [-S, 0, S]) { g.beginPath(); g.moveTo(o + 4, 0); g.lineTo(o + S + 4, S); g.stroke(); }
-      return (cache.duct = c);
-    },
-    // sectional overhead garage door, 10 m x 7.6 m, with a row of windows
-    garageDoor() {
-      if (cache.garageDoor) return cache.garageDoor;
-      const W = 640, H = 486, c = canvas(W, H), g = c.getContext('2d'), r = rng(71);
-      const n = 13, sh = H / n;
-      for (let i = 0; i < n; i++) {
-        const y = i * sh;
-        g.fillStyle = '#d4d7da'; g.fillRect(0, y, W, sh);
-        for (const f of [0.33, 0.66]) {
-          g.fillStyle = 'rgba(120,128,136,0.35)'; g.fillRect(0, y + sh * f, W, 1.5);
-          g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(0, y + sh * f + 1.5, W, 1);
-        }
-        g.fillStyle = 'rgba(70,76,84,0.75)'; g.fillRect(0, y + sh - 2, W, 2);
-        if (i === 3) { // windows
-          const ww = W / 10;
-          for (let k = 0; k < 10; k++) {
-            const x0 = k * ww + 10, y0 = y + 6, w = ww - 20, h = sh - 13;
-            const gr = g.createLinearGradient(0, y0, 0, y0 + h);
-            gr.addColorStop(0, '#dcebf6'); gr.addColorStop(0.6, '#b9d3e6'); gr.addColorStop(1, '#8fae8a');
-            g.fillStyle = '#3d434a'; g.fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
-            g.fillStyle = gr; g.fillRect(x0, y0, w, h);
-          }
-        }
-      }
-      g.fillStyle = '#23272c'; g.fillRect(0, H - 5, W, 5);
-      grain(g, W, H, 5, r);
-      return (cache.garageDoor = c);
-    },
-    // the lit lab behind the mezzanine window
-    labWindow() {
-      if (cache.labWindow) return cache.labWindow;
-      const W = 1024, H = 256, c = canvas(W, H), g = c.getContext('2d'), r = rng(73);
-      const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
-      const hz = H * 0.5, bx0 = W * 0.2, bx1 = W * 0.8, by1 = H * 0.8;
-      poly([[0, 0], [W, 0], [bx1, hz], [bx0, hz]], '#c9ced4');           // ceiling
-      poly([[0, 0], [bx0, hz], [bx0, by1], [0, H]], '#9da4ad');            // side walls
-      poly([[W, 0], [bx1, hz], [bx1, by1], [W, H]], '#9da4ad');
-      poly([[bx0, hz], [bx1, hz], [bx1, by1], [bx0, by1]], '#b4bac1');    // back wall
-      poly([[0, H], [bx0, by1], [bx1, by1], [W, H]], '#6f747a');           // floor
-      for (let k = 0; k < 6; k++) {                                        // rows of linear lights
-        const t = k / 6, e = Math.pow(t, 0.75);
-        const y = e * hz * 0.94 + 6, half = (W / 2) * (1 - e * 0.6), th = 10 - e * 7;
-        for (const f of [-0.6, 0, 0.6]) {
-          const cx = W / 2 + f * half, len = half * 0.42;
-          g.fillStyle = '#ffffff'; g.fillRect(cx - len / 2, y, len, th);
-        }
-      }
-      for (let k = 0; k < 7; k++) {                                        // benches and screens
-        const x = 60 + k * 140 + r() * 30;
-        g.fillStyle = '#3c4148'; g.fillRect(x, H * 0.8, 110, 9);
-        g.fillStyle = '#23272d'; g.fillRect(x + 20 + r() * 40, H * 0.8 - 30, 44, 28);
-      }
-      const gl = g.createLinearGradient(0, 0, W, H);                      // glass sheen
-      gl.addColorStop(0.2, 'rgba(255,255,255,0)'); gl.addColorStop(0.35, 'rgba(255,255,255,0.12)'); gl.addColorStop(0.5, 'rgba(255,255,255,0)');
-      g.fillStyle = gl; g.fillRect(0, 0, W, H);
-      return (cache.labWindow = c);
-    },
-    // ceiling cut-outs for skylights (white = solid, black = open)
-    ceilingAlpha(openings, half) {
-      const S = 512, c = canvas(S, S), g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-      g.fillStyle = '#000';
-      const px = (m) => ((m + half) / (half * 2)) * S;
-      for (const o of openings) g.fillRect(px(o.x0), S - px(o.z1), px(o.x1) - px(o.x0), px(o.z1) - px(o.z0));
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.NoColorSpace;
-      return t;
     }
   };
 
@@ -294,7 +173,7 @@
     return m;
   }
 
-  // Merge every static mesh under a group into one mesh per material, so the whole hall
+  // Merge every static mesh under a group into one mesh per material, so the whole level
   // draws in a dozen calls instead of a hundred or more (matters most on standalone headsets).
   function mergeStatic(group) {
     group.updateMatrixWorld(true);
@@ -344,21 +223,22 @@
   }
 
   // ---------- environment lighting ----------
-  // A tiny high bay: glowing translucent wall on one side, block wall on the other, a grid of
-  // high-bay lights overhead and a warm bounce from the concrete floor.
+  // What shiny surfaces reflect: a room with a bright window wall on one side (-z), a light
+  // ceiling with two light strips, pale walls and a dark floor.
   function buildEnvironment(renderer) {
     const env = new THREE.Scene();
     const box = new THREE.BoxGeometry(1, 1, 1);
-    const room = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color('#a8a59f'), side: THREE.BackSide }));
-    room.scale.set(30, 12, 30); room.position.y = 6; env.add(room);
+    const room = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color('#8f8d89'), side: THREE.BackSide }));
+    room.scale.set(16, 6, 16); room.position.y = 3; env.add(room);
     const glow = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) });
     const panel = (mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(box, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); env.add(m); };
-    panel(glow('#f4f8fb', 3.4), -14.9, 6.6, 0, 0.1, 9, 28);   // translucent wall
-    panel(glow('#ffffff', 1.1), 14.9, 5, 0, 0.1, 6, 26);      // light block wall
-    panel(glow('#f4f8fb', 2.6), 0, 10.5, -14.9, 28, 2.6, 0.1); // clerestory
-    const lamp = glow('#ffffff', 7);
-    for (const x of [-9, -3, 3, 9]) for (const z of [-9, -3, 3, 9]) panel(lamp, x, 9.4, z, 0.7, 0.05, 0.7);
-    panel(glow('#f3e5cf', 1.5), 0, 0.05, 0, 26, 0.1, 26);     // floor bounce
+    panel(glow('#cfe2f7', 4.2), 0, 3.9, -7.9, 15, 2.8, 0.1);  // sky through the window wall
+    panel(glow('#e9dcc6', 2.4), 0, 1.6, -7.9, 15, 1.6, 0.1);  // sunlit paving
+    panel(glow('#d3e2f0', 1.6), -7.9, 3, -2, 0.1, 3.6, 10);   // lobby glass
+    panel(glow('#f1efe9', 0.9), 0, 5.95, 0, 15, 0.1, 15);     // ceiling
+    panel(glow('#fff3e2', 7), -3, 5.85, 4, 5, 0.05, 0.3);
+    panel(glow('#fff3e2', 7), 4, 5.85, 4, 5, 0.05, 0.3);
+    panel(glow('#4a4642', 0.8), 0, 0.05, 0, 15, 0.1, 15);     // floor
     const pm = new THREE.PMREMGenerator(renderer);
     const rt = pm.fromScene(env, 0.035);
     pm.dispose();
@@ -368,6 +248,9 @@
   }
 
   // ---------- setup ----------
+  // Fast graphics has no shadows, so there the sun only adds a little shape and level.js draws
+  // the patches of sunlight on the floor instead.
+  const SUN = { detailed: 7.5, fast: 0.9 }, SKY = { detailed: 1.9, fast: 2.7 };
   let sun = null;
   let sceneEl = null;
   let envTex = null;
@@ -383,15 +266,16 @@
       if ('environmentIntensity' in scene.object3D) scene.object3D.environmentIntensity = 0.5;
     } catch (e) { console.warn('environment lighting unavailable', e); }
 
-    // the "sun": a soft key light from high up, casting the only real-time shadows
-    sun = new THREE.DirectionalLight(0xfffaf2, 1.15);
-    sun.position.set(-10, 24, 9);
+    // the sun: low and from outside the window wall, so it falls under the canopy onto the
+    // floor near the glass. It casts the only real-time shadows.
+    sun = new THREE.DirectionalLight(0xfff1dc, SUN.detailed);
+    sun.position.set(9, 12, -22);
     sun.target.position.set(0, 0, 0);
     const sm = isMobile ? 1024 : 2048;
     sun.shadow.mapSize.set(sm, sm);
-    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 2, far: 60 });
-    sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.02;
+    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 50 });
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.015;
     scene.object3D.add(sun);
     scene.object3D.add(sun.target);
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -406,15 +290,17 @@
     const r = sceneEl.renderer;
     r.shadowMap.enabled = on;
     sun.castShadow = on;
+    sun.intensity = on ? SUN.detailed : SUN.fast;
     // Fast: no reflections either; brighter sky fill makes up for the missing bounce light
     sceneEl.object3D.environment = on ? envTex : null;
     const hemi = document.querySelector('[light]');
-    if (hemi && hemi.getAttribute('light').type === 'hemisphere') hemi.setAttribute('light', 'intensity', on ? 0.5 : 1.15);
+    if (hemi && hemi.getAttribute('light').type === 'hemisphere') hemi.setAttribute('light', 'intensity', on ? SKY.detailed : SKY.fast);
     sceneEl.object3D.traverse((o) => {
       const m = o.material;
       if (!m) return;
       (Array.isArray(m) ? m : [m]).forEach((mm) => { mm.needsUpdate = true; });
     });
+    if (window.AppLevel && AppLevel.setQuality) AppLevel.setQuality(quality);
     refreshShadows();
   }
 

@@ -35,7 +35,7 @@
     }
   });
 
-  // Height of the walkable surface (floor, steps, stage, booth floors) under (x, z).
+  // Height of the walkable surface (floor, steps, stage) under (x, z).
   // Shared by your own movement and by other people's avatars.
   const ground = { floors: null, at: 0, ray: null, from: new THREE.Vector3(), down: new THREE.Vector3(0, -1, 0) };
   window.AppGroundAt = function (x, z, fromY) {
@@ -93,6 +93,7 @@
       this.fwd = new THREE.Vector3();
       this.right = new THREE.Vector3();
       this.camPos = new THREE.Vector3();
+      this.lastPos = new THREE.Vector3();
 
       window.addEventListener('keydown', (e) => {
         if (isTypingTarget(e.target)) return;
@@ -185,6 +186,26 @@
       rig.position.z += before.z - after.z;
     },
 
+    // Keep your head out of the level's walls and furniture (AppLevel.solids): you slide along them.
+    // from: where you stood on the last frame, which tells which side of a wall you are on.
+    blockWalls: function (from) {
+      const R = 0.24, rig = this.el.object3D;
+      const at = this.cameraWorld(this.camPos);
+      for (const b of (window.AppLevel && AppLevel.solids) || []) {
+        const x0 = b.x0 - R, x1 = b.x1 + R, z0 = b.z0 - R, z1 = b.z1 + R;
+        if (at.x <= x0 || at.x >= x1 || at.z <= z0 || at.z >= z1) continue;
+        let x = at.x, z = at.z;
+        if (from.x <= x0) x = x0; else if (from.x >= x1) x = x1;
+        else if (from.z <= z0) z = z0; else if (from.z >= z1) z = z1;
+        else { // already inside (after pointing at a spot next to a wall): out by the nearest side
+          const d = [at.x - x0, x1 - at.x, at.z - z0, z1 - at.z], m = Math.min(...d);
+          if (m === d[0]) x = x0; else if (m === d[1]) x = x1; else if (m === d[2]) z = z0; else z = z1;
+        }
+        rig.position.x += x - at.x; rig.position.z += z - at.z;
+        at.x = x; at.z = z;
+      }
+    },
+
     tick: function (t, dtMs) {
       const dt = Math.min(dtMs / 1000, 0.1);
       if (!dt) return;
@@ -267,6 +288,8 @@
           }
         }
       } else if (this.glide) { this.onGround = true; this.vy = 0; }
+      if (!fly && !this.glide) this.blockWalls(this.lastPos);
+      this.cameraWorld(this.lastPos);
       // Stay above the floor, under the ceiling, and inside the bounds.
       rig.position.y = Math.max(0, Math.min(this.data.ceiling, rig.position.y));
       this.cameraWorld(this.camPos);

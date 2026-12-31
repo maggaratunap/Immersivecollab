@@ -515,12 +515,12 @@
     const c = e && e.detail && e.detail.cursorEl;
     return dragged && (!c || c === scene);
   }
-  // Click, or aim at, the floor or a plinth to walk there.
+  // Click, or aim at, the floor to walk there.
   function onFloorClick(e) {
     if (!joined || fromDrag(e)) return;
     if (TOUCH_UI && !scene.is('vr-mode')) return; // phones and tablets move with the sticks
     const hit = e.detail && e.detail.intersection;
-    if (hit) mover().glideTo(hit.point.x, hit.point.z, hit.point.y);
+    if (hit && AppLevel.canStand(hit.point.x, hit.point.z)) mover().glideTo(hit.point.x, hit.point.z, hit.point.y);
   }
 
   // ---------------- fly mode ----------------
@@ -531,7 +531,12 @@
     $('#flyBtn').setAttribute('aria-pressed', String(on));
     $('#flyPad').hidden = !on;
     $('#movePad').hidden = on || !document.body.classList.contains('has-joystick');
-    if (!on) mover().setVertical(0);
+    if (!on) {
+      mover().setVertical(0);
+      // flying goes through walls; landing outside the building brings you back in
+      const at = $('#cam').object3D.getWorldPosition(new THREE.Vector3());
+      if (!AppLevel.canStand(at.x, at.z)) { const s = AppLevel.spawn(); mover().glideTo(s.x, s.z, 0); }
+    }
     let msg;
     if (!on) msg = 'Landing. Fly mode off.';
     else if (scene.is('vr-mode') && gazeMode) msg = 'Flying: aim up or ahead and press the button to fly there. Aim at the floor to land.';
@@ -689,7 +694,12 @@
   function wireScene() {
     AppLook.setup(scene);
     AppLevel.paintSky($('#sky'));
-    AppLevel.build($('#venue'), onFloorClick);
+    AppLevel.build($('#venue'));
+    if (!joined) {
+      const v = AppLevel.preview;
+      $('#rig').object3D.position.set(v.x, 0, v.z);
+      $('#rig').object3D.rotation.y = THREE.MathUtils.degToRad(v.turn);
+    }
     $('#floor').addEventListener('click', onFloorClick);
     scene.canvas.addEventListener('click', onSkyClick);
     scene.canvas.addEventListener('touchend', gazeSelect);

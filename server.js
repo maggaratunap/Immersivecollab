@@ -65,7 +65,7 @@ try {
   for (const r of JSON.parse(fs.readFileSync(REGISTRY_FILE, 'utf8'))) registry.set(r.slug, r);
 } catch (e) { /* first start */ }
 if (!registry.has('main')) {
-  registry.set('main', { slug: 'main', name: 'Main hall', desc: 'Open room for everyone.', unlisted: false, createdAt: Date.now(), creatorKey: '' });
+  registry.set('main', { slug: 'main', name: 'Main room', desc: 'Open room for everyone.', unlisted: false, createdAt: Date.now(), creatorKey: '' });
 }
 let registryTimer = null;
 function saveRegistry() {
@@ -231,7 +231,7 @@ function joinRoom(ws, slug, m) {
     name: cleanText(m.name, 24) || 'Guest',
     avatar: cleanAvatar(m.avatar, SHIRTS[people.size % SHIRTS.length]),
     device: cleanText(m.device, 12) || 'desktop',
-    p: [0, 1.6, 20], q: [0, 0, 0, 1], s: 0
+    p: [0, 1.6, 2], q: [0, 0, 0, 1], s: 0
   };
   send(ws, {
     type: 'welcome', id,
