@@ -251,7 +251,7 @@
         tube(g, M.shell, side.map(([d, y]) => [s * 0.232, y, d]), 0.012, false, 22);
         tube(g, M.shell, [[s * 0.236, 0.9, 0.232], [s * 0.27, 0.935, 0.14], [s * 0.275, 0.94, -0.02], [s * 0.272, 0.9, -0.1], [s * 0.255, 0.8, -0.03], [s * 0.236, 0.72, 0.06]], 0.011, false, 16);
       }
-      box(M.shell, -0.09, 0.09, 0.665, 0.7, -0.09, 0.11, g);
+      box(M.shell, -0.09, 0.09, 0.64, 0.675, -0.09, 0.09, g);
       cyl(g, M.dark, 0, 0.36, 0.67, 0, 0.018, 0.018, 8);
       cyl(g, M.shell, 0, 0.1, 0.42, 0, 0.032, 0.028, 10);
       tube(g, M.shell, [[-0.03, 0.34, 0], [-0.17, 0.31, -0.12], [-0.17, 0.3, -0.3], [0.17, 0.3, -0.3], [0.17, 0.31, -0.12], [0.03, 0.34, 0]], 0.012, false, 20);
@@ -479,7 +479,7 @@
   // Where people arrive: inside the room by the hallway, facing the table and the window.
   // Slightly random, so people who join together don't stand inside each other.
   function spawn() {
-    return { x: +(Math.random() * 2.9 - 1).toFixed(2), z: +(1.25 + Math.random() * 1).toFixed(2) };
+    return { x: +(Math.random() * 2.9 - 1).toFixed(2), z: +(1.5 + Math.random() * 0.8).toFixed(2) };
   }
 
   // The view behind the start screen: from the lobby toward the room.

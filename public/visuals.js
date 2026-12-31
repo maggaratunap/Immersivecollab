@@ -274,8 +274,8 @@
     const sm = isMobile ? 1024 : 2048;
     sun.shadow.mapSize.set(sm, sm);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 50 });
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.015;
+    sun.shadow.bias = -0.0012;
+    sun.shadow.normalBias = 0.035;
     scene.object3D.add(sun);
     scene.object3D.add(sun.target);
     renderer.shadowMap.type = THREE.PCFShadowMap;
